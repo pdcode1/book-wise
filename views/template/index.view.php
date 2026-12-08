@@ -17,7 +17,7 @@
                 <div class="w-1/3">Imagem</div>
                 <div class="space-y-1">
 
-                    <a href="/livro.php?id=<?= $livro['id'] ?>"
+                    <a href="/livro?id=<?= $livro['id'] ?>"
                         class="font-semibold hover:underline"><?= $livro['titulo'] ?></a>
                     <div class="text-xs italic"><?= $livro['autor'] ?></div>
 

@@ -1,8 +1,10 @@
 <?php
-require 'dados.php';
 
-$view = 'index';
+require("dados.php");
 
-require 'views/template/app.php';
-?>
+$controller = 'index';
+if (isset($_SERVER['PATH_INFO'])) {
+    $controller = str_replace('/', '', $_SERVER['PATH_INFO']);
+}
 
+require "controllers/{$controller}.controller.php";
