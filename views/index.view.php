@@ -9,7 +9,11 @@
 </form>
 
 <section class="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-
+    <?php if (empty($livros)): ?>
+        <div class="p-2 rounded border-stone-800 border-2 bg-stone-900">
+            Nenhum livro encontrado.
+        </div>
+    <?php endif; ?>
     <?php foreach ($livros as $livro): ?>
 
         <div class="p-2 rounded border-stone-800 border-2 bg-stone-900">

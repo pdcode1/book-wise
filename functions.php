@@ -1,8 +1,7 @@
 <?php
 
-function view($view, $data = [])
+function view($view, $data)
 {
-
     foreach ($data as $key => $value) {
 
         $$key = $value;
@@ -20,9 +19,9 @@ function dd(...$dump)
 
     var_dump($dump);
 
-    die();
-
     echo '</pre>';
+
+    die();
 
 }
 
