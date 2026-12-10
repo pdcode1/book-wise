@@ -1,9 +1,12 @@
 <?php
 
+require_once __DIR__ . '/repositories/LoginRepository.php';
+
 class Database
 {
     private PDO $connection;
     private BookRepository $books;
+    private LoginRepository $login;
 
     public function __construct(?string $path = null)
     {
@@ -11,12 +14,18 @@ class Database
         $this->connection = new PDO('sqlite:' . $path);
         $this->connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->books = new BookRepository($this->connection);
+        $this->login = new LoginRepository($this->connection);
         $this->createBooksTable();
     }
 
     public function books(): BookRepository
     {
         return $this->books;
+    }
+
+    public function login(): LoginRepository
+    {
+        return $this->login;
     }
 
     private function createBooksTable(): void

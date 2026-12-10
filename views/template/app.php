@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
@@ -25,8 +25,19 @@
 
             </ul>
 
-            <ul>
-                <li><a href="/login.php">Fazer Login</a></li>
+            <ul class="flex space-x-4 items-center">
+                <?php if (isset($_SESSION['usuario'])): ?>
+                    <li><?= e($_SESSION['usuario']['nome']) ?></li>
+                    <li>
+                        <form method="post" action="/logout">
+                            <input type="hidden" name="_csrf_token" value="<?= e(csrf_token()) ?>">
+                            <button class="hover:underline" type="submit">Sair</button>
+                        </form>
+                    </li>
+                <?php else: ?>
+                    <li><a href="/login" class="hover:underline">Entrar</a></li>
+                    <li><a href="/cadastro" class="hover:underline">Criar conta</a></li>
+                <?php endif; ?>
             </ul>
 
         </nav>
