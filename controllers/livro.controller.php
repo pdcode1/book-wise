@@ -7,7 +7,7 @@ $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, [
 ]);
 
 $database = new Database();
-$livro = $id === false || $id === null ? null : $database->findBook($id);
+$livro = $id === false || $id === null ? null : $database->books()->findBook($id);
 
 if ($livro === null) {
     abort(404);

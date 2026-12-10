@@ -3,80 +3,20 @@
 class Database
 {
     private PDO $connection;
+    private BookRepository $books;
 
     public function __construct(?string $path = null)
     {
         $path ??= getenv('DB_PATH') ?: __DIR__ . '/database.sqlite';
         $this->connection = new PDO('sqlite:' . $path);
         $this->connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->books = new BookRepository($this->connection);
         $this->createBooksTable();
     }
 
-    public function allBooks(): array
+    public function books(): BookRepository
     {
-        $statement = $this->connection->query(
-            'SELECT id, titulo, autor, descricao, imagem FROM livros ORDER BY id'
-        );
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    public function searchBooks(string $term): array
-    {
-        $books = $this->allBooks();
-        $normalizedTerm = $this->normalizeTitle($term);
-
-        if ($normalizedTerm === '') {
-            return [];
-        }
-
-        $closestBook = null;
-        $closestScore = PHP_FLOAT_MAX;
-
-        foreach ($books as $book) {
-            $title = $this->normalizeTitle($book['titulo']);
-            $score = $this->similarityScore($normalizedTerm, $title);
-
-            if (str_contains($title, $normalizedTerm)) {
-                $score = min($score, (strlen($title) - strlen($normalizedTerm)) / max(strlen($title), 1));
-            }
-
-            if ($score < $closestScore) {
-                $closestScore = $score;
-                $closestBook = $book;
-            }
-        }
-
-        return $closestBook === null ? [] : [$closestBook];
-    }
-
-    private function similarityScore(string $term, string $title): float
-    {
-        $score = levenshtein($term, $title) / max(strlen($term), strlen($title), 1);
-
-        foreach (explode(' ', $title) as $word) {
-            $score = min($score, levenshtein($term, $word) / max(strlen($term), strlen($word), 1));
-        }
-
-        return $score;
-    }
-
-    private function normalizeTitle(string $title): string
-    {
-        $asciiTitle = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title);
-
-        return substr(strtolower($asciiTitle === false ? $title : $asciiTitle), 0, 120);
-    }
-
-    public function findBook(int $id): ?array
-    {
-        $statement = $this->connection->prepare(
-            'SELECT id, titulo, autor, descricao, imagem FROM livros WHERE id = :id'
-        );
-        $statement->execute(['id' => $id]);
-        $book = $statement->fetch(PDO::FETCH_ASSOC);
-
-        return $book === false ? null : $book;
+        return $this->books;
     }
 
     private function createBooksTable(): void
@@ -140,5 +80,79 @@ class Database
             $this->connection->rollBack();
             throw $error;
         }
+    }
+}
+
+class BookRepository
+{
+    public function __construct(private PDO $connection)
+    {
+    }
+
+    public function allBooks(): array
+    {
+        $statement = $this->connection->query(
+            'SELECT id, titulo, autor, descricao, imagem FROM livros ORDER BY id'
+        );
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function searchBooks(string $term): array
+    {
+        $books = $this->allBooks();
+        $normalizedTerm = $this->normalizeTitle($term);
+
+        if ($normalizedTerm === '') {
+            return [];
+        }
+
+        $closestBook = null;
+        $closestScore = PHP_FLOAT_MAX;
+
+        foreach ($books as $book) {
+            $title = $this->normalizeTitle($book['titulo']);
+            $score = $this->similarityScore($normalizedTerm, $title);
+
+            if (str_contains($title, $normalizedTerm)) {
+                $score = min($score, (strlen($title) - strlen($normalizedTerm)) / max(strlen($title), 1));
+            }
+
+            if ($score < $closestScore) {
+                $closestScore = $score;
+                $closestBook = $book;
+            }
+        }
+
+        return $closestBook === null ? [] : [$closestBook];
+    }
+
+    public function findBook(int $id): ?array
+    {
+        $statement = $this->connection->prepare(
+            'SELECT id, titulo, autor, descricao, imagem FROM livros WHERE id = :id'
+        );
+        $statement->execute(['id' => $id]);
+        $book = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return $book === false ? null : $book;
+    }
+
+    private function similarityScore(string $term, string $title): float
+    {
+        $score = levenshtein($term, $title) / max(strlen($term), strlen($title), 1);
+
+        foreach (explode(' ', $title) as $word) {
+            $score = min($score, levenshtein($term, $word) / max(strlen($term), strlen($word), 1));
+        }
+
+        return $score;
+    }
+
+    private function normalizeTitle(string $title): string
+    {
+        $asciiTitle = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title);
+
+        return substr(strtolower($asciiTitle === false ? $title : $asciiTitle), 0, 120);
     }
 }
