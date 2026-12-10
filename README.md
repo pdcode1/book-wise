@@ -21,7 +21,7 @@ O Compose instala e ativa `pdo_sqlite` na imagem PHP. O arquivo SQLite fica em u
 3. Use `/meus-livros` para ver e editar sua coleção.
 4. Use `/novo-livro` para adicionar um livro à coleção.
 
-As senhas são armazenadas como hashes. As operações de formulário usam token CSRF, e os livros pessoais são associados ao usuário autenticado.
+As senhas são armazenadas como hashes e o cadastro exige exatamente 8 caracteres. Após cinco falhas de login para um e-mail, novas tentativas ficam bloqueadas por 15 minutos. As operações de formulário usam token CSRF, e os livros pessoais são associados ao usuário autenticado.
 
 ## Rotas principais
 

@@ -13,6 +13,13 @@ class LoginRepository
                 criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )'
         );
+        $this->connection->exec(
+            'CREATE TABLE IF NOT EXISTS tentativas_login (
+                email TEXT PRIMARY KEY COLLATE NOCASE,
+                falhas INTEGER NOT NULL DEFAULT 0,
+                bloqueado_ate INTEGER
+            )'
+        );
     }
 
     public function createAccount(string $name, string $email, string $password): bool
@@ -59,5 +66,48 @@ class LoginRepository
         unset($user['senha_hash']);
 
         return $user;
+    }
+
+    public function isLoginLocked(string $email): bool
+    {
+        $statement = $this->connection->prepare(
+            'SELECT bloqueado_ate FROM tentativas_login WHERE email = :email COLLATE NOCASE'
+        );
+        $statement->execute(['email' => strtolower(trim($email))]);
+        $lockedUntil = $statement->fetchColumn();
+
+        return $lockedUntil !== false && $lockedUntil !== null && (int) $lockedUntil > time();
+    }
+
+    public function recordFailedLogin(string $email): bool
+    {
+        $email = strtolower(trim($email));
+        $statement = $this->connection->prepare(
+            'INSERT INTO tentativas_login (email, falhas, bloqueado_ate) VALUES (:email, 1, NULL)
+             ON CONFLICT(email) DO UPDATE SET
+                falhas = CASE WHEN tentativas_login.bloqueado_ate IS NOT NULL
+                    AND tentativas_login.bloqueado_ate <= :agora_reinicio THEN 1
+                    ELSE tentativas_login.falhas + 1 END,
+                bloqueado_ate = CASE WHEN
+                    (CASE WHEN tentativas_login.bloqueado_ate IS NOT NULL
+                        AND tentativas_login.bloqueado_ate <= :agora_bloqueio THEN 1
+                        ELSE tentativas_login.falhas + 1 END) >= 5
+                    THEN :bloqueio_ate ELSE NULL END'
+        );
+        $now = time();
+        $statement->execute([
+            'email' => $email,
+            'agora_reinicio' => $now,
+            'agora_bloqueio' => $now,
+            'bloqueio_ate' => $now + 900,
+        ]);
+
+        return $this->isLoginLocked($email);
+    }
+
+    public function clearFailedLogins(string $email): void
+    {
+        $statement = $this->connection->prepare('DELETE FROM tentativas_login WHERE email = :email COLLATE NOCASE');
+        $statement->execute(['email' => strtolower(trim($email))]);
     }
 }

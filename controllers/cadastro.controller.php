@@ -17,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Preencha os campos corretamente.';
         } elseif (trim($name) === '' || strlen(trim($name)) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = 'Informe um nome e um e-mail válidos.';
-        } elseif (strlen($password) < 8) {
-            $error = 'A senha deve ter pelo menos 8 caracteres.';
+        } elseif (preg_match('/\A.{8}\z/us', $password) !== 1) {
+            $error = 'A senha deve ter exatamente 8 caracteres.';
         } else {
             $repository = (new Database())->login();
 

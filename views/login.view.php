@@ -16,7 +16,7 @@
 
         <label class="block">
             <span class="block mb-1">Senha</span>
-            <input type="password" name="senha" autocomplete="current-password" required
+            <input type="password" name="senha" autocomplete="current-password" maxlength="8" required
                 class="w-full border border-stone-700 rounded px-3 py-2 bg-stone-950">
         </label>
 

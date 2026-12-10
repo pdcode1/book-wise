@@ -11,11 +11,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $email = $_POST['email'] ?? '';
         $password = $_POST['senha'] ?? '';
-        $user = is_string($email) && is_string($password)
-            ? (new Database())->login()->authenticate($email, $password)
-            : null;
+        $repository = (new Database())->login();
+        $validInput = is_string($email)
+            && filter_var($email, FILTER_VALIDATE_EMAIL)
+            && is_string($password)
+            && preg_match('/\A.{1,8}\z/us', $password) === 1;
+        $locked = is_string($email) && $repository->isLoginLocked($email);
+        $user = $validInput && !$locked ? $repository->authenticate($email, $password) : null;
 
         if ($user !== null) {
+            $repository->clearFailedLogins($email);
             session_regenerate_id(true);
             $_SESSION['usuario'] = $user;
             $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
@@ -23,7 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        $error = 'E-mail ou senha inválidos.';
+        if ($locked || ($validInput && $repository->recordFailedLogin($email))) {
+            http_response_code(429);
+            $error = 'Muitas tentativas inválidas. Tente novamente em 15 minutos.';
+        } else {
+            $error = 'E-mail ou senha inválidos.';
+        }
     }
 }
 

@@ -21,8 +21,8 @@
         </label>
 
         <label class="block">
-            <span class="block mb-1">Senha (mínimo de 8 caracteres)</span>
-            <input type="password" name="senha" autocomplete="new-password" minlength="8" required
+            <span class="block mb-1">Senha (exatamente 8 caracteres)</span>
+            <input type="password" name="senha" autocomplete="new-password" minlength="8" maxlength="8" required
                 class="w-full border border-stone-700 rounded px-3 py-2 bg-stone-950">
         </label>
 
