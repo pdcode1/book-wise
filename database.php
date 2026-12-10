@@ -13,6 +13,7 @@ class Database
         $path ??= getenv('DB_PATH') ?: __DIR__ . '/database.sqlite';
         $this->connection = new PDO('sqlite:' . $path);
         $this->connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->connection->exec('PRAGMA foreign_keys = ON');
         $this->books = new BookRepository($this->connection);
         $this->login = new LoginRepository($this->connection);
         $this->createBooksTable();
@@ -45,6 +46,19 @@ class Database
         if (!in_array('imagem', $columns, true)) {
             $this->connection->exec("ALTER TABLE livros ADD COLUMN imagem TEXT NOT NULL DEFAULT ''");
         }
+
+        $this->connection->exec(
+            'CREATE TABLE IF NOT EXISTS meus_livros (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                titulo TEXT NOT NULL,
+                autor TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                imagem TEXT NOT NULL DEFAULT \'\',
+                criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )'
+        );
 
         $version = (int) $this->connection->query('PRAGMA user_version')->fetchColumn();
 
@@ -145,6 +159,68 @@ class BookRepository
         $book = $statement->fetch(PDO::FETCH_ASSOC);
 
         return $book === false ? null : $book;
+    }
+
+    public function userBooks(int $userId): array
+    {
+        $statement = $this->connection->prepare(
+            'SELECT id, titulo, autor, descricao, imagem FROM meus_livros WHERE usuario_id = :usuario_id ORDER BY id DESC'
+        );
+        $statement->execute(['usuario_id' => $userId]);
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findUserBook(int $userId, int $bookId): ?array
+    {
+        $statement = $this->connection->prepare(
+            'SELECT id, titulo, autor, descricao, imagem FROM meus_livros WHERE usuario_id = :usuario_id AND id = :id'
+        );
+        $statement->execute(['usuario_id' => $userId, 'id' => $bookId]);
+        $book = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return $book === false ? null : $book;
+    }
+
+    public function createUserBook(int $userId, array $book): void
+    {
+        $statement = $this->connection->prepare(
+            'INSERT INTO meus_livros (usuario_id, titulo, autor, descricao, imagem) '
+            . 'VALUES (:usuario_id, :titulo, :autor, :descricao, :imagem)'
+        );
+        $statement->execute([
+            'usuario_id' => $userId,
+            'titulo' => $book['titulo'],
+            'autor' => $book['autor'],
+            'descricao' => $book['descricao'],
+            'imagem' => $book['imagem'],
+        ]);
+    }
+
+    public function updateUserBook(int $userId, int $bookId, array $book): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE meus_livros SET titulo = :titulo, autor = :autor, descricao = :descricao, imagem = :imagem '
+            . 'WHERE usuario_id = :usuario_id AND id = :id'
+        );
+
+        return $statement->execute([
+            'usuario_id' => $userId,
+            'id' => $bookId,
+            'titulo' => $book['titulo'],
+            'autor' => $book['autor'],
+            'descricao' => $book['descricao'],
+            'imagem' => $book['imagem'],
+        ]);
+    }
+
+    public function deleteUserBook(int $userId, int $bookId): bool
+    {
+        $statement = $this->connection->prepare(
+            'DELETE FROM meus_livros WHERE usuario_id = :usuario_id AND id = :id'
+        );
+
+        return $statement->execute(['usuario_id' => $userId, 'id' => $bookId]);
     }
 
     private function similarityScore(string $term, string $title): float
