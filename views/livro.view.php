@@ -4,7 +4,9 @@
 
     <div class="flex">
 
-        <div class="w-1/3">Imagem</div>
+        <img src="<?= htmlspecialchars($livro['imagem'], ENT_QUOTES, 'UTF-8') ?>"
+            alt="Capa de <?= htmlspecialchars($livro['titulo'], ENT_QUOTES, 'UTF-8') ?>"
+            class="w-1/3 h-40 object-contain" loading="lazy">
 
         <div class="space-y-1">
 

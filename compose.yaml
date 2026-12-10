@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_PATH: /data/database.sqlite
+    volumes:
+      - database_data:/data
+
+volumes:
+  database_data:
