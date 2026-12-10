@@ -30,7 +30,7 @@ function abort($code)
 
     http_response_code($code);
 
-    view($code);
+    view($code, []);
 
     die();
 

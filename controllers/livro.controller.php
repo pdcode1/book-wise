@@ -1,12 +1,15 @@
 <?php
 
-require 'dados.php';
+require 'database.php';
 
-$id = $_REQUEST['id'];
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
-$filtrado = array_filter($livros, fn($l) => $l['id'] == $id);
+$database = new Database();
+$livro = $id === false || $id === null ? null : $database->findBook($id);
 
-$livro = array_pop($filtrado);
+if ($livro === null) {
+    abort(404);
+}
 
 view('livro', [
     'livro' => $livro,

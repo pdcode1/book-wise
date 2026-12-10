@@ -1,9 +1,11 @@
 <?php
 
-require 'dados.php';
+require 'database.php';
+
+$database = new Database();
 
 view('index', [
-    'livros' => $livros
+    'livros' => $database->allBooks()
 ]);
 
 ?>
