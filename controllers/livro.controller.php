@@ -2,7 +2,9 @@
 
 require 'database.php';
 
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, [
+    'options' => ['min_range' => 1],
+]);
 
 $database = new Database();
 $livro = $id === false || $id === null ? null : $database->findBook($id);

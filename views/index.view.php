@@ -1,6 +1,6 @@
 <form method="get" action="/" class="w-full flex space-x-2 mt-6">
 
-    <input type="search" name="q" maxlength="120" value="<?= htmlspecialchars($termo, ENT_QUOTES, 'UTF-8') ?>"
+    <input type="search" name="q" maxlength="120" value="<?= e($termo) ?>"
         class="border-stone-800 border-2 rounded-md bg-stone-900 text-sm focus:outline-none px-2 py-1 w-full"
         placeholder="Pesquisar por título...">
 
@@ -20,22 +20,22 @@
 
             <div class="flex">
 
-                <img src="<?= htmlspecialchars($livro['imagem'], ENT_QUOTES, 'UTF-8') ?>"
-                    alt="Capa de <?= htmlspecialchars($livro['titulo'], ENT_QUOTES, 'UTF-8') ?>"
+                <img src="<?= e($livro['imagem']) ?>"
+                    alt="Capa de <?= e($livro['titulo']) ?>"
                     class="w-1/3 h-40 object-contain" loading="lazy">
 
                 <div class="space-y-1">
 
-                    <a href="/livro?id=<?= $livro['id'] ?>"
-                        class="font-semibold hover:underline"><?= $livro['titulo'] ?></a>
-                    <div class="text-xs italic"><?= $livro['autor'] ?></div>
+                    <a href="/livro?id=<?= (int) $livro['id'] ?>"
+                        class="font-semibold hover:underline"><?= e($livro['titulo']) ?></a>
+                    <div class="text-xs italic"><?= e($livro['autor']) ?></div>
                     <div class="text-xs italic">⭐⭐⭐⭐⭐(3 Avaliações)</div>
 
                 </div>
 
             </div>
 
-            <div class="text-sm mt-2"><?= $livro['descricao'] ?></div>
+            <div class="text-sm mt-2"><?= e($livro['descricao']) ?></div>
 
         </div>
 

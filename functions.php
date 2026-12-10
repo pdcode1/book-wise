@@ -1,5 +1,10 @@
 <?php
 
+function e($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function view($view, $data)
 {
     foreach ($data as $key => $value) {
