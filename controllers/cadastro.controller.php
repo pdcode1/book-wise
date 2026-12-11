@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $user = $repository->authenticate($email, $password);
                 session_regenerate_id(true);
                 $_SESSION['usuario'] = $user;
+                $_SESSION['_auth_expires_at'] = time() + 3600;
                 $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
                 header('Location: /');
                 exit;
