@@ -13,6 +13,10 @@ class LoginRepository
                 criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )'
         );
+        $columns = $this->connection->query('PRAGMA table_info(usuarios)')->fetchAll(PDO::FETCH_COLUMN, 1);
+        if (!in_array('papel', $columns, true)) {
+            $this->connection->exec("ALTER TABLE usuarios ADD COLUMN papel TEXT NOT NULL DEFAULT 'usuario'");
+        }
         $this->connection->exec(
             'CREATE TABLE IF NOT EXISTS tentativas_login (
                 email TEXT PRIMARY KEY COLLATE NOCASE,
@@ -20,6 +24,25 @@ class LoginRepository
                 bloqueado_ate INTEGER
             )'
         );
+    }
+
+    public function createSuperadmin(string $name, string $email, string $password): bool
+    {
+        $statement = $this->connection->prepare(
+            "INSERT INTO usuarios (nome, email, senha_hash, papel) VALUES (:nome, :email, :senha_hash, 'superadmin')"
+        );
+        try {
+            return $statement->execute([
+                'nome' => trim($name),
+                'email' => strtolower(trim($email)),
+                'senha_hash' => password_hash($password, PASSWORD_DEFAULT),
+            ]);
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23000' || ($error->errorInfo[1] ?? null) === 19) {
+                return false;
+            }
+            throw $error;
+        }
     }
 
     public function createAccount(string $name, string $email, string $password): bool
@@ -46,7 +69,7 @@ class LoginRepository
     public function authenticate(string $email, string $password): ?array
     {
         $statement = $this->connection->prepare(
-            'SELECT id, nome, email, senha_hash FROM usuarios WHERE email = :email COLLATE NOCASE'
+            'SELECT id, nome, email, senha_hash, papel FROM usuarios WHERE email = :email COLLATE NOCASE'
         );
         $statement->execute(['email' => trim($email)]);
         $user = $statement->fetch(PDO::FETCH_ASSOC);

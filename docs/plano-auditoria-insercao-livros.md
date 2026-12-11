@@ -31,17 +31,17 @@ Usar a coleção `auditoria_livros`, com documentos contendo:
 - `acao`: tipo do evento, inicialmente `inserido`.
 - `criado_em`: data UTC do evento.
 
-Criar índices para data, usuário e livro. Não registrar senha, hash de senha, token CSRF, conteúdo de sessão ou IP por padrão. Definir política de retenção antes da implantação; não configurar expiração automática sem essa decisão.
+Criar índices para data, usuário e livro. Não registrar senha, hash de senha, token CSRF, conteúdo de sessão ou IP por padrão. Manter documentos por 30 dias após a inclusão, com expiração automática por TTL. Eventos publicados são removidos da outbox quando o evento completar 30 dias; eventos pendentes não expiram até publicação para evitar perda durante indisponibilidade prolongada.
 
 ## Etapas de implementação
 
-1. Definir credenciais, política de retenção e operação segura do container `mongo-db`.
+1. Configurar credenciais por variáveis de ambiente, retenção de 30 dias e operação segura do container `mongo-db`.
 2. Atualizar o Dockerfile e o Compose para instalar/conectar o driver PHP do MongoDB e persistir os dados em volume dedicado.
 3. Criar migração SQLite versionada para a outbox sem apagar livros ou usuários existentes.
 4. Criar `BookAuditRepository` para publicar documentos com consultas idempotentes e índices apropriados.
 5. Alterar a criação de livro para inserir livro e evento pendente na mesma transação SQLite. O ator deve vir exclusivamente de `$_SESSION['usuario']['id']`; ignorar qualquer `usuario_id` enviado pelo formulário.
 6. Implementar publicador com novas tentativas, backoff e observabilidade de itens pendentes. Não bloquear a resposta do usuário esperando o MongoDB.
-7. Definir controle de acesso antes de expor uma consulta do histórico. Como não há papéis de administrador, manter a coleção sem rota pública até essa política existir.
+7. Manter a coleção sem rota pública. Nenhuma consulta do histórico é exposta nesta implementação.
 8. Documentar backup e restauração do volume MongoDB, retenção e procedimento para reprocessar a outbox.
 
 ## Critérios de aceite
@@ -56,8 +56,17 @@ Criar índices para data, usuário e livro. Não registrar senha, hash de senha,
 - O histórico não expõe hashes, senhas ou tokens.
 - Migrações e publicações repetidas preservam dados e não duplicam eventos.
 
-## Decisões pendentes
+## Decisões tomadas
 
-- Definir quem poderá consultar o histórico; recomendação: papel de administrador antes de criar uma rota.
-- Definir retenção dos documentos e prazo de expurgo da outbox publicada.
-- Definir se a outbox será publicada por worker dedicado ou por processo agendado.
+- Qualquer usuário autenticado pode ser registrado ao incluir um livro. O ID e email vêm exclusivamente da sessão; nenhum campo do formulário pode escolher o ator.
+- A auditoria não tem rota de consulta.
+- Documentos MongoDB e eventos publicados da outbox são retidos por até 30 dias desde a inclusão. Eventos pendentes não são removidos.
+- A publicação roda em worker dedicado no Compose, com ciclo de cinco segundos e repetição com backoff persistida na outbox.
+
+## Worker contínuo ou processo agendado
+
+O worker contínuo entrega eventos poucos segundos após a inclusão e acompanha a outbox sem depender de um agendador externo. Também deixa clara a responsabilidade operacional em um serviço próprio. Em contrapartida, ocupa um container continuamente, precisa de política de reinício/monitoramento e executa ciclos ociosos.
+
+Um processo agendado (por exemplo, cron a cada minuto) consome recursos apenas quando roda e combina bem com infraestrutura que já opera cron. A entrega pode atrasar até o próximo intervalo, e configuração do agendador, sobreposição entre execuções e tratamento de falhas passam a ser responsabilidades externas. Execuções frequentes também podem iniciar processos sem trabalho.
+
+Neste projeto foi escolhido o worker dedicado, pois o Compose já é a unidade operacional e a aplicação se beneficia de entrega em poucos segundos. O web app não depende do MongoDB para iniciar nem para aceitar inclusão; apenas o publicador depende do serviço.

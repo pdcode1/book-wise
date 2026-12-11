@@ -36,7 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($error === null) {
-            (new Database())->books()->createUserBook((int) $_SESSION['usuario']['id'], $values);
+            (new Database())->books()->createUserBook(
+                (int) $_SESSION['usuario']['id'],
+                (string) $_SESSION['usuario']['email'],
+                $values
+            );
             header('Location: /meus-livros');
             exit;
         }

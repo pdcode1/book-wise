@@ -5,8 +5,38 @@ services:
       - "8000:8000"
     environment:
       DB_PATH: /data/database.sqlite
+      MONGODB_URI: mongodb://${MONGO_USER:?Configure MONGO_USER}:${MONGO_PASSWORD:?Configure MONGO_PASSWORD}@mongo-db:27017/?authSource=admin
+      MONGODB_DATABASE: bookwise
     volumes:
       - database_data:/data
+  audit-publisher:
+    build: .
+    command: ["sh", "-c", "while true; do php bin/publish-book-audit.php; sleep 5; done"]
+    environment:
+      DB_PATH: /data/database.sqlite
+      MONGODB_URI: mongodb://${MONGO_USER:?Configure MONGO_USER}:${MONGO_PASSWORD:?Configure MONGO_PASSWORD}@mongo-db:27017/?authSource=admin
+      MONGODB_DATABASE: bookwise
+    volumes:
+      - database_data:/data
+    restart: unless-stopped
+    depends_on:
+      mongo-db:
+        condition: service_healthy
+  mongo-db:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Configure MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Configure MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
 volumes:
   database_data:
+  mongo_data:

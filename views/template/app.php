@@ -22,6 +22,9 @@
 
                 <li><a href="/" class="text-lime-500">Explorar</a></li>
                 <li><a href="/meus-livros" class="hover:underline">Meus livros</a></li>
+                <?php if (($_SESSION['usuario']['papel'] ?? '') === 'superadmin'): ?>
+                    <li><a href="/historico" class="hover:underline">Histórico</a></li>
+                <?php endif; ?>
 
             </ul>
 

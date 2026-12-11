@@ -21,6 +21,17 @@ function valid_csrf_token($token): bool
         && hash_equals($_SESSION['_csrf_token'], $token);
 }
 
+function require_superadmin(): void
+{
+    if (!isset($_SESSION['usuario']['id'])) {
+        header('Location: /login');
+        exit;
+    }
+    if (($_SESSION['usuario']['papel'] ?? '') !== 'superadmin') {
+        abort(403);
+    }
+}
+
 function view($view, $data)
 {
     foreach ($data as $key => $value) {

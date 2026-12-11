@@ -29,6 +29,11 @@ class Database
         return $this->login;
     }
 
+    public function audit(): BookAuditRepository
+    {
+        return new BookAuditRepository($this->connection);
+    }
+
     private function createBooksTable(): void
     {
         $this->connection->exec(
@@ -66,6 +71,27 @@ class Database
             $this->connection->exec('DELETE FROM livros');
             $this->seedBooks();
             $this->connection->exec('PRAGMA user_version = 1');
+            $version = 1;
+        }
+
+        if ($version < 2) {
+            $this->connection->exec(
+                'CREATE TABLE IF NOT EXISTS auditoria_outbox (
+                    evento_id TEXT PRIMARY KEY,
+                    usuario_id INTEGER,
+                    ator_email TEXT NOT NULL,
+                    livro_id INTEGER,
+                    livro_titulo TEXT NOT NULL,
+                    acao TEXT NOT NULL,
+                    criado_em TEXT NOT NULL,
+                    publicado_em TEXT,
+                    tentativas INTEGER NOT NULL DEFAULT 0,
+                    proxima_tentativa_em TEXT NOT NULL,
+                    ultimo_erro TEXT
+                )'
+            );
+            $this->connection->exec('CREATE INDEX IF NOT EXISTS idx_auditoria_outbox_pendente ON auditoria_outbox(publicado_em, proxima_tentativa_em, criado_em)');
+            $this->connection->exec('PRAGMA user_version = 2');
         }
     }
 
@@ -182,19 +208,45 @@ class BookRepository
         return $book === false ? null : $book;
     }
 
-    public function createUserBook(int $userId, array $book): void
+    public function createUserBook(int $userId, string $actorEmail, array $book): void
     {
-        $statement = $this->connection->prepare(
-            'INSERT INTO meus_livros (usuario_id, titulo, autor, descricao, imagem) '
-            . 'VALUES (:usuario_id, :titulo, :autor, :descricao, :imagem)'
-        );
-        $statement->execute([
-            'usuario_id' => $userId,
-            'titulo' => $book['titulo'],
-            'autor' => $book['autor'],
-            'descricao' => $book['descricao'],
-            'imagem' => $book['imagem'],
-        ]);
+        $this->connection->beginTransaction();
+        try {
+            $statement = $this->connection->prepare(
+                'INSERT INTO meus_livros (usuario_id, titulo, autor, descricao, imagem) '
+                . 'VALUES (:usuario_id, :titulo, :autor, :descricao, :imagem)'
+            );
+            $statement->execute([
+                'usuario_id' => $userId,
+                'titulo' => $book['titulo'],
+                'autor' => $book['autor'],
+                'descricao' => $book['descricao'],
+                'imagem' => $book['imagem'],
+            ]);
+            $bookId = (int) $this->connection->lastInsertId();
+            $eventId = bin2hex(random_bytes(16));
+            $createdAt = gmdate('Y-m-d\TH:i:s\Z');
+            $outbox = $this->connection->prepare(
+                'INSERT INTO auditoria_outbox (evento_id, usuario_id, ator_email, livro_id, livro_titulo, acao, criado_em, proxima_tentativa_em) '
+                . 'VALUES (:evento_id, :usuario_id, :ator_email, :livro_id, :livro_titulo, :acao, :criado_em, :proxima_tentativa_em)'
+            );
+            $outbox->execute([
+                'evento_id' => $eventId,
+                'usuario_id' => $userId,
+                'ator_email' => $actorEmail,
+                'livro_id' => $bookId,
+                'livro_titulo' => $book['titulo'],
+                'acao' => 'inserido',
+                'criado_em' => $createdAt,
+                'proxima_tentativa_em' => $createdAt,
+            ]);
+            $this->connection->commit();
+        } catch (Throwable $error) {
+            if ($this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+            throw $error;
+        }
     }
 
     public function updateUserBook(int $userId, int $bookId, array $book): bool
@@ -239,5 +291,50 @@ class BookRepository
         $asciiTitle = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title);
 
         return substr(strtolower($asciiTitle === false ? $title : $asciiTitle), 0, 120);
+    }
+}
+
+class BookAuditRepository
+{
+    public function __construct(private PDO $connection)
+    {
+    }
+
+    public function due(int $limit = 50): array
+    {
+        $statement = $this->connection->prepare(
+            'SELECT evento_id, usuario_id, ator_email, livro_id, livro_titulo, acao, criado_em, tentativas '
+            . 'FROM auditoria_outbox WHERE publicado_em IS NULL AND proxima_tentativa_em <= :agora '
+            . 'ORDER BY criado_em LIMIT :limite'
+        );
+        $statement->bindValue(':agora', gmdate('Y-m-d\TH:i:s\Z'));
+        $statement->bindValue(':limite', $limit, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function markPublished(string $eventId): void
+    {
+        $statement = $this->connection->prepare('UPDATE auditoria_outbox SET publicado_em = :agora, ultimo_erro = NULL WHERE evento_id = :id');
+        $statement->execute(['agora' => gmdate('Y-m-d\TH:i:s\Z'), 'id' => $eventId]);
+    }
+
+    public function markFailed(string $eventId, int $attempts, string $error): void
+    {
+        $delay = min(3600, 5 * (2 ** min($attempts, 10)));
+        $statement = $this->connection->prepare(
+            'UPDATE auditoria_outbox SET tentativas = tentativas + 1, proxima_tentativa_em = :proxima, ultimo_erro = :erro WHERE evento_id = :id'
+        );
+        $statement->execute([
+            'proxima' => gmdate('Y-m-d\TH:i:s\Z', time() + $delay),
+            'erro' => substr($error, 0, 500),
+            'id' => $eventId,
+        ]);
+    }
+
+    public function purgePublished(): void
+    {
+        $statement = $this->connection->prepare('DELETE FROM auditoria_outbox WHERE publicado_em IS NOT NULL AND criado_em < :limite');
+        $statement->execute(['limite' => gmdate('Y-m-d\TH:i:s\Z', time() - 30 * 86400)]);
     }
 }
